@@ -49,7 +49,7 @@ Siki の「設定 › プラグイン › サイトプラグイン」の「登�
 - Shift_JIS として読めない文字は取り除きます（以前の内蔵の対応と同じ）。
 - 過去ログ倉庫はぷにぷに板（`vaporeon`）だけにあり、`kakovaporeon/subject.txt` を読みます。新しい順に 2000 件ずつの範囲に分けて、範囲ごとに日付を表示します。一覧は大きい（約 9 万件）ため、読んだものを 12 時間覚えておきます。
 
-以上の読み取りと書き込みには、SDK の 2ch 互換の部品（`siki-site-plugin-sdk/bbs2ch`）を使っています。
+以上の読み取りと書き込みには、SDK の 2ch 互換の部品（`@romtenma/siki-site-plugin-sdk/bbs2ch`）を使っています。
 
 ### 内蔵の対応から変わったこと
 
@@ -73,7 +73,7 @@ Node.js 20 以降が必要です。
 
 `v1.0.0` のようなタグを push すると、GitHub Actions（`release.yml`）が zip を作って Release に添付します。新しい版は、登録一覧（[sikiapp/siki-site-plugins](https://github.com/sikiapp/siki-site-plugins)）の `index.json` の `versions` に追加します。書き込みの宣言（`siki.post`）を変えたときは、登録一覧の `post` も合わせます。
 
-SDK（`siki-site-plugin-sdk`）は npm に公開されていないため、ビルド済みのものを `tools/siki-site-plugin-sdk/` に置いています。2ch 互換の部品（`siki-site-plugin-sdk/bbs2ch`）、スレッドごとの名無しの名前（`ThreadPage.noname`）、HTTP/2 の停止（`siki.http2`）を扱える版の SDK が要ります。
+SDK は npm の [`@romtenma/siki-site-plugin-sdk`](https://www.npmjs.com/package/@romtenma/siki-site-plugin-sdk) を使います。2ch 互換の部品（`@romtenma/siki-site-plugin-sdk/bbs2ch`）、スレッドごとの名無しの名前（`ThreadPage.noname`）、HTTP/2 の停止（`siki.http2`）を扱える版の SDK が要ります。
 
 ## ライセンス
 

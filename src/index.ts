@@ -8,7 +8,7 @@
 // (site punipuni.eu) continue.
 //
 // Reading: SETTING.TXT, subject.txt and the dat in Shift_JIS, with the parts in
-// siki-site-plugin-sdk/bbs2ch; current.php adds each thread's last post time to the list.
+// @romtenma/siki-site-plugin-sdk/bbs2ch; current.php adds each thread's last post time to the list.
 // The site's levels (【レベル:N】, 【ぷにん法帖Lv.N …】) come off the name as Post.level;
 // post 1's `!774:<name>` is the thread's own noname. The past-log warehouse is
 // /kakovaporeon/subject.txt, for the vaporeon board only.
@@ -19,11 +19,11 @@
 import type {
   ArchivePage, ArchiveRange, BoardInfo, BoardRef, FetchResult, Post, PostContext, PostDraft, PostResult, SiteContext,
   SitePlugin, SiteRef, ThreadDraft, ThreadFetchOptions, ThreadPage, ThreadRef, ThreadRow,
-} from 'siki-site-plugin-sdk'
+} from '@romtenma/siki-site-plugin-sdk'
 import {
   boardInfoOf, parseDat, parseSetting, parseSubject, plainText, postForm, readAnswer, readDat, sendPost,
   type PostAnswer,
-} from 'siki-site-plugin-sdk/bbs2ch'
+} from '@romtenma/siki-site-plugin-sdk/bbs2ch'
 
 export const HOST = 'bbs.punipuni.eu'
 const ENCODING = 'cp932'
