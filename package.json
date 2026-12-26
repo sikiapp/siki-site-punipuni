@@ -1,6 +1,6 @@
 {
   "name": "siki-site-punipuni",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Siki site plugin for しゃわまんぷにぷに！ (bbs.punipuni.eu)",
   "private": true,
   "main": "dist/index.js",
