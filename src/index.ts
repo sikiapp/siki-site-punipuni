@@ -8,7 +8,7 @@
 // (site punipuni.eu) continue.
 //
 // Reading: SETTING.TXT, subject.txt and the dat in Shift_JIS, with the parts in
-// @romtenma/siki-site-plugin-sdk/bbs2ch; current.php adds each thread's last post time to the list.
+// @romtenma/siki-site-plugin-sdk/bbs2ch.
 // The site's levels (【レベル:N】, 【ぷにん法帖Lv.N …】) come off the name as Post.level;
 // post 1's `!774:<name>` is the thread's own noname. The past-log warehouse is
 // /kakovaporeon/subject.txt, for the vaporeon board only.
@@ -42,31 +42,6 @@ export const datUrl = (board: string, key: string) => `https://${HOST}/${board}/
 export const writeUrl = () => `https://${HOST}/test/bbs.cgi`
 
 const fetchText = (ctx: SiteContext, url: string) => ctx.fetch(url, { encoding: ENCODING })
-
-/** A JST date and time as current.php writes it ("2026-12-17 21:04:50"), in milliseconds. */
-function jstTime(text: string): number | undefined {
-  const m = text.match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})$/)
-  const ms = m ? Date.parse(`${m[1]}T${m[2]}+09:00`) : NaN
-  return Number.isFinite(ms) ? ms : undefined
-}
-
-/**
- * The last post time of each thread in current.php, by thread key. The page holds them in
- * a script's array (`var jsonData = [{ id: "…", lastupdate: "…", … }, …];`), read here
- * as text: the page's script is never run.
- */
-export function parseLastUpdates(html: string): Map<string, number> {
-  const times = new Map<string, number>()
-  const array = html.match(/\b(?:var|let|const)\s+jsonData\s*=\s*\[([\s\S]*?)\n\s*\]\s*;/)?.[1]
-  if (!array) return times
-  for (const entry of array.split(/\}\s*,?/)) {
-    const id = entry.match(/\bid\s*:\s*["'](\d{9,10})["']/)?.[1]
-    const last = entry.match(/\blastupdate\s*:\s*["']([^"']*)["']/)?.[1]
-    const time = last ? jstTime(last) : undefined
-    if (id && time !== undefined) times.set(id, time)
-  }
-  return times
-}
 
 /**
  * The name's level, taken off as Post.level: 【レベル:N】, or 【ぷにん法帖Lv.N ≪…≫】 with the
@@ -229,22 +204,10 @@ const plugin: SitePlugin = {
 
   async getThreadList(ref: BoardRef, ctx: SiteContext): Promise<ThreadRow[]> {
     if (!refOk(ref)) throw ctx.errors.notFound()
-    const base = boardUrl(ref.board)
-    const [res, current] = await Promise.all([
-      fetchText(ctx, `${base}subject.txt`),
-      ctx.fetch(`${base}current.php`).catch((e: unknown) => {
-        ctx.log.info(`${base}current.php could not be read: ${e instanceof Error ? e.message : e}`)
-        return undefined
-      }),
-    ])
+    const res = await fetchText(ctx, `${boardUrl(ref.board)}subject.txt`)
     if (res.status === 404) throw ctx.errors.notFound()
     if (res.status !== 200) throw new Error(`HTTP ${res.status}`)
-    // current.php gives each thread's last post time; without it the list still opens.
-    const times = current?.status === 200 ? parseLastUpdates(current.text) : new Map<string, number>()
-    return parseSubject(res.text).map(row => {
-      const updatedAt = times.get(row.threadkey)
-      return updatedAt !== undefined ? { ...row, updatedAt } : row
-    })
+    return parseSubject(res.text)
   },
 
   async getThread(ref: ThreadRef, opts: ThreadFetchOptions, ctx: SiteContext): Promise<ThreadPage> {

@@ -5,10 +5,10 @@ import test from 'node:test'
 import { createTestContext, readManifest, runArchive, runCreateThread, runReply, runResolveUrl, runThread, runThreadList } from '@romtenma/siki-site-plugin-sdk/testing'
 import type { FetchInit } from '@romtenma/siki-site-plugin-sdk'
 import plugin, {
-  ARCHIVE_PAGE_SIZE, ARCHIVE_TTL, archiveUrl, clearArchiveCache, datUrl, firstBody, HOST, parseLastUpdates, splitLevel, threadNoname, writeUrl,
+  ARCHIVE_PAGE_SIZE, ARCHIVE_TTL, archiveUrl, clearArchiveCache, datUrl, firstBody, HOST, splitLevel, threadNoname, writeUrl,
 } from '../src/index'
 
-// SETTING.TXT, subject.txt, current.php, the dat and the warehouse here are written in the
+// SETTING.TXT, subject.txt, the dat and the warehouse here are written in the
 // form bbs.punipuni.eu served them (December 2026) rather than copied, so the tests hold
 // no one's posts. ctx.fetch gives text already decoded from Shift_JIS, so byte counts are
 // made up but consistent.
@@ -57,52 +57,30 @@ test('URLs resolve with the built-in interpreter\'s host, board and key', async 
   assert.equal(plugin.buildUrl(board), BASE)
 })
 
-test('the board reads SETTING.TXT and subject.txt in Shift_JIS, with each thread\'s last post time from current.php', async () => {
+test('the board reads SETTING.TXT and subject.txt in Shift_JIS without fetching current.php', async () => {
   const ctx = createTestContext({
     routes: {
       [`${BASE}SETTING.TXT`]: 'BBS_TITLE=ぷにぷに板\nBBS_NONAME_NAME=ぷにぷに名無しさん\n',
       [`${BASE}subject.txt`]: `${KEY}.dat<>総合スレPart1 (466)\n1797478127.dat<>ワイ社畜、吐く&#129326; (169)\nbroken\n`,
-      [`${BASE}current.php`]: [
-        '<script>',
-        '\tvar jsonData = [',
-        '\t{',
-        `\t\tid: "${KEY}",`,
-        '\t\tnum: "1",',
-        '\t\tdate: "2026-12-17 20:28:50",',
-        '\t\tlastupdate: "2026-12-17 21:04:50",',
-        '\t\ttitle: "総合スレPart1 (466)",',
-        '\t},',
-        '\t{',
-        '\t\tid: "1797478127",',
-        '\t\tlastupdate: "",',
-        '\t\ttitle: "ワイ社畜、吐く",',
-        '\t},',
-        '\t];',
-        '</script>',
-      ].join('\n'),
     },
   })
   assert.deepEqual(await plugin.getBoardInfo!(board, ctx), { title: 'ぷにぷに板', noname: 'ぷにぷに名無しさん' })
   const { rows } = await runThreadList(plugin, board, ctx)
   assert.deepEqual(rows, [
-    { threadkey: KEY, title: '総合スレPart1', resCount: 466, createdAt: Number(KEY) * 1000, updatedAt: Date.parse('2026-12-17T21:04:50+09:00') },
+    { threadkey: KEY, title: '総合スレPart1', resCount: 466, createdAt: Number(KEY) * 1000 },
     { threadkey: '1797478127', title: 'ワイ社畜、吐く🤮', resCount: 169, createdAt: 1797478127000 },
   ])
   const byUrl = new Map(ctx.requests.map(r => [r.url, r.init]))
   assert.equal(byUrl.get(`${BASE}subject.txt`)?.encoding, 'cp932')
-  assert.equal(byUrl.get(`${BASE}current.php`)?.encoding, undefined, 'current.php is UTF-8')
+  assert.equal(byUrl.has(`${BASE}current.php`), false, 'current.php is not fetched')
   for (const r of ctx.requests) assert.equal(r.init.headers, undefined, 'no user agent of its own, as the built-in')
 })
 
-test('a list without current.php (a redirect page, an error) still opens from subject.txt', async () => {
-  const subject = `${KEY}.dat<>総合スレPart1 (466)\n`
-  const redirected = createTestContext({ routes: { [`${BASE}subject.txt`]: subject, [`${BASE}current.php`]: '<script>window.location.href=\'subback.html\';</script>' } })
-  assert.deepEqual((await runThreadList(plugin, board, redirected)).rows, [{ threadkey: KEY, title: '総合スレPart1', resCount: 466, createdAt: Number(KEY) * 1000 }])
-  const failed = createTestContext({ routes: { [`${BASE}subject.txt`]: subject, [`${BASE}current.php`]: () => { throw new Error('reset') } } })
-  assert.equal((await runThreadList(plugin, board, failed)).rows.length, 1)
+test('missing board endpoints are handled cleanly', async () => {
   await assert.rejects(plugin.getThreadList(board, createTestContext()), (e: any) => e.code === 'not_found')
+  const serverError = createTestContext({ routes: { [`${BASE}subject.txt`]: { status: 500 } } })
+  await assert.rejects(plugin.getThreadList(board, serverError), /HTTP 500/)
   assert.deepEqual(await plugin.getBoardInfo!(board, createTestContext()), {}, 'a board without SETTING.TXT still opens')
-  assert.equal(parseLastUpdates('var jsonData = [\n{ id: "1797500000", lastupdate: "2026/12/17" }\n];').size, 0, 'an unknown time format is skipped')
 })
 
 test('a thread is read whole: levels come off the names, post 1 gives the thread\'s noname, and it updates from its byte length', async () => {
